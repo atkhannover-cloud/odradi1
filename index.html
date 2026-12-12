@@ -197,7 +197,7 @@ async function load(){
     showAccount();render();await showAdmin();
   }catch(e){$("mode").hidden=false;$("mode").textContent="Podaci se ne mogu učitati. "+msg(e);render()}
 }
-const ranking=p=>p.demo?p.bids:bids.filter(b=>b.project_id===p.id).map(b=>({uid:b.bidder_token,nick:b.bidder_nickname,isMine:b.is_mine,price:Number(b.price),at:Date.parse(b.created_at),id:b.id})).sort((a,b)=>a.price-b.price||a.at-b.at||a.id-b.id);
+const ranking=p=>p.demo?p.bids:bids.filter(b=>b.project_id===p.id).map(b=>({uid:b.bidder_token,nick:b.bidder_nickname,isMine:b.is_mine,ratingAvg:b.bidder_rating_avg,ratingCount:b.bidder_rating_count,price:Number(b.price),at:Date.parse(b.created_at),id:b.id})).sort((a,b)=>a.price-b.price||a.at-b.at||a.id-b.id);
 const nick=uid=>profiles[uid]?.nickname||"bez nadimka";
 function average(uid){const got=ratings.filter(r=>r.rated===uid).map(r=>r.stars);return got.length?"★ "+(got.reduce((a,b)=>a+b,0)/got.length).toLocaleString("de-DE",{maximumFractionDigits:1})+" ("+got.length+")":"još bez ocjena"}
 const mapped=p=>({id:p.id,owner:p.owner,title:p.title,trade:p.trade,sub:p.sub,qa:p.qa,size:p.size,city:p.city,desc:p.description,due:date(p.due),max:Number(p.max_price),end:Date.parse(p.ends_at),start:p.work_start,pending:p.approved===false});
@@ -252,7 +252,7 @@ function card(p){
   s.append(el("p","Najviša cijena: "+km(p.max),"mut"),el("div",r.length?(open?"Trenutno najniža: ":"Pobjednička ponuda: ")+km(r[0].price):(open?"Još nema ponuda":"Završeno bez ponuda"),"big"));
   s.append(el("p",open?"Završava "+date(p.end)+" (još "+Math.floor(left/DAY)+" d "+Math.floor(left%DAY/36e5)+" h)":"Aukcija završena "+date(p.end),"mut"));
   if(!open&&r.length){if(mineP||isAdmin||(p.demo&&role()==="narucilac"))s.append(el("p","Ušteda: "+km(p.max-r[0].price)));if(mineP||isAdmin)s.append(el("p","Provizija (50 %, plaća naručilac): "+commission(p,r[0])));if(Date.now()<p.end+DAY)s.append(el("p","Kontakt se otvara 24 h nakon kraja aukcije.","mut"))}
-  if(r.length){const o=el("ol");r.forEach((b,i)=>o.append(el("li",km(b.price)+" · "+(b.isMine?"Vaša ponuda":p.demo?b.nick:(b.nick||"bez nadimka"))+" · "+(p.demo?sim(b.stars):average(b.uid))+(!open&&i===0?" · pobjednik":""))));s.append(o)}
+  if(r.length){const o=el("ol");r.forEach((b,i)=>{const rating=p.demo?sim(b.stars):(b.ratingCount?"★ "+Number(b.ratingAvg).toLocaleString("de-DE",{maximumFractionDigits:1})+" ("+b.ratingCount+")":"još bez ocjena");o.append(el("li",km(b.price)+" · "+(b.isMine?"Vaša ponuda":p.demo?b.nick:(b.nick||"bez nadimka"))+" · "+rating+(!open&&i===0?" · pobjednik":"")))});s.append(o)}
   if(!open&&!p.demo&&r.length&&me&&(mineP||r[0].uid===me.id))s.append(partyBox(p,r[0]));
   if(!p.demo&&me&&!mineP){
     const err=el("p",null,"err"),b=el("button","Prijavi zloupotrebu");b.type="button";b.setAttribute("data-testid","report-project-button");
