@@ -160,7 +160,7 @@ const sb=supabase.createClient("https://rylvkclsynjhvzkfhrvd.supabase.co","sb_pu
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const km=n=>Number(n).toLocaleString("de-DE")+" KM";
 const date=t=>{const d=new Date(t);return d.getDate()+"."+(d.getMonth()+1)+"."+d.getFullYear()+"."};
-let me=null,account=null,projects=[],profiles={},bids=[],ratings=[],isAdmin=false;
+let me=null,account=null,projects=[],profiles={},bids=[],ratings=[],personalRatings=[],isAdmin=false;
 const ERR={wrong_role:"Ova radnja nije dozvoljena za vašu vrstu naloga.",contact_not_allowed:"Telefon, e-mail i linkovi nisu dozvoljeni.",open_business:"Brisanje nije moguće dok imate aukciju u toku ili nezavršen rok od 24 h.",account_not_active:"Nalog nije aktiviran.",auction_closed:"Aukcija je završena.",own_project:"Ne možete nuditi na svoj projekat.",price_too_high:"Ponuda mora biti niža od najviše cijene.",not_lower_than_own:"Nova ponuda mora biti niža od vaše prethodne.",code_mismatch:"Kod se ne podudara.","Invalid login credentials":"Pogrešan e-mail ili lozinka.","Email not confirmed":"Prvo potvrdite e-mail."};
 const msg=e=>ERR[e.message]||(e.code==="23505"?"Taj nadimak ili unos već postoji.":e.code==="23514"?"Nadimak: 3 do 20 znakova, bez „@” i dugih brojeva.":"Greška: "+e.message);
 const ok=r=>{if(r.error)throw r.error;return r.data};
@@ -175,15 +175,29 @@ function form(onsubmit,err){const f=el("form");f.onsubmit=async e=>{e.preventDef
 async function load(){
   try{
     const user=(await sb.auth.getSession()).data.session?.user||null;
-    const [p,pr,b,r]=(await Promise.all([sb.from("projects").select("*"),sb.from("profiles").select("*"),sb.from("bids").select("*"),sb.from("ratings").select("*")])).map(ok);
-    let acc=null,admin=false;
-    if(user){acc=ok(await sb.from("accounts").select("*").eq("id",user.id).maybeSingle());admin=!!ok(await sb.rpc("am_admin"))}
-    me=user;account=acc;isAdmin=admin;projects=p;bids=b;ratings=r;profiles=Object.fromEntries(pr.map(x=>[x.id,x]));
+    const [p,pr,b,r]=(await Promise.all([
+      sb.from("projects").select("*"),
+      sb.from("profiles_public").select("id,nickname"),
+      sb.from("bids_public").select("*"),
+      sb.from("ratings_public").select("project_id,rated,stars")
+    ])).map(ok);
+    let acc=null,admin=false,ownProfile=null,personal=[];
+    if(user){
+      [acc,admin,ownProfile,personal]=await Promise.all([
+        sb.from("accounts").select("*").eq("id",user.id).maybeSingle().then(ok),
+        sb.rpc("am_admin").then(ok).then(Boolean),
+        sb.from("profiles").select("id,nickname,active,role").eq("id",user.id).maybeSingle().then(ok),
+        sb.from("ratings").select("project_id,rater,rated,stars").or("rater.eq."+user.id+",rated.eq."+user.id).then(ok)
+      ]);
+    }
+    me=user;account=acc;isAdmin=admin;projects=p;bids=b;ratings=r;personalRatings=personal;
+    profiles=Object.fromEntries(pr.map(x=>[x.id,x]));
+    if(ownProfile)profiles[ownProfile.id]={...profiles[ownProfile.id],...ownProfile};
     $("mode").hidden=true;
     showAccount();render();await showAdmin();
   }catch(e){$("mode").hidden=false;$("mode").textContent="Podaci se ne mogu učitati. "+msg(e);render()}
 }
-const ranking=p=>p.demo?p.bids:bids.filter(b=>b.project_id===p.id).map(b=>({uid:b.bidder,price:Number(b.price),at:Date.parse(b.created_at),id:b.id})).sort((a,b)=>a.price-b.price||a.at-b.at||a.id-b.id);
+const ranking=p=>p.demo?p.bids:bids.filter(b=>b.project_id===p.id).map(b=>({uid:b.bidder_token,nick:b.bidder_nickname,isMine:b.is_mine,ratingAvg:b.bidder_rating_avg,ratingCount:b.bidder_rating_count,price:Number(b.price),at:Date.parse(b.created_at),id:b.id})).sort((a,b)=>a.price-b.price||a.at-b.at||a.id-b.id);
 const nick=uid=>profiles[uid]?.nickname||"bez nadimka";
 function average(uid){const got=ratings.filter(r=>r.rated===uid).map(r=>r.stars);return got.length?"★ "+(got.reduce((a,b)=>a+b,0)/got.length).toLocaleString("de-DE",{maximumFractionDigits:1})+" ("+got.length+")":"još bez ocjena"}
 const mapped=p=>({id:p.id,owner:p.owner,title:p.title,trade:p.trade,sub:p.sub,qa:p.qa,size:p.size,city:p.city,desc:p.description,due:date(p.due),max:Number(p.max_price),end:Date.parse(p.ends_at),start:p.work_start,pending:p.approved===false});
@@ -217,7 +231,7 @@ function partyBox(p,w){
     show.onclick=async()=>{try{const c=ok(await sb.rpc("get_contact",{p_project:p.id}))[0];out.textContent=c?[c.full_name,c.street,c.zip+" "+c.city,c.email].join("\n"):"Druga strana je obrisala nalog."}catch(e){err.textContent=msg(e)}};
     box.append(show,out);
   }
-  const got=ratings.find(r=>r.project_id===p.id&&r.rater===other),mine=ratings.find(r=>r.project_id===p.id&&r.rater===me.id);
+  const got=personalRatings.find(r=>r.project_id===p.id&&r.rated===me.id),mine=personalRatings.find(r=>r.project_id===p.id&&r.rater===me.id);
   if(got)box.append(el("p","Ocjena za vas: "+stars(got.stars)));
   if(mine)box.append(el("p","Vaša ocjena: "+stars(mine.stars),"ok"));
   else if(released){
@@ -238,7 +252,7 @@ function card(p){
   s.append(el("p","Najviša cijena: "+km(p.max),"mut"),el("div",r.length?(open?"Trenutno najniža: ":"Pobjednička ponuda: ")+km(r[0].price):(open?"Još nema ponuda":"Završeno bez ponuda"),"big"));
   s.append(el("p",open?"Završava "+date(p.end)+" (još "+Math.floor(left/DAY)+" d "+Math.floor(left%DAY/36e5)+" h)":"Aukcija završena "+date(p.end),"mut"));
   if(!open&&r.length){if(mineP||isAdmin||(p.demo&&role()==="narucilac"))s.append(el("p","Ušteda: "+km(p.max-r[0].price)));if(mineP||isAdmin)s.append(el("p","Provizija (50 %, plaća naručilac): "+commission(p,r[0])));if(Date.now()<p.end+DAY)s.append(el("p","Kontakt se otvara 24 h nakon kraja aukcije.","mut"))}
-  if(r.length){const o=el("ol");r.forEach((b,i)=>o.append(el("li",km(b.price)+" · "+(me&&b.uid===me.id?"Vaša ponuda":p.demo?b.nick:nick(b.uid))+" · "+(p.demo?sim(b.stars):average(b.uid))+(!open&&i===0?" · pobjednik":""))));s.append(o)}
+  if(r.length){const o=el("ol");r.forEach((b,i)=>{const rating=p.demo?sim(b.stars):(b.ratingCount?"★ "+Number(b.ratingAvg).toLocaleString("de-DE",{maximumFractionDigits:1})+" ("+b.ratingCount+")":"još bez ocjena");o.append(el("li",km(b.price)+" · "+(b.isMine?"Vaša ponuda":p.demo?b.nick:(b.nick||"bez nadimka"))+" · "+rating+(!open&&i===0?" · pobjednik":"")))});s.append(o)}
   if(!open&&!p.demo&&r.length&&me&&(mineP||r[0].uid===me.id))s.append(partyBox(p,r[0]));
   if(!p.demo&&me&&!mineP){
     const err=el("p",null,"err"),b=el("button","Prijavi zloupotrebu");b.type="button";b.setAttribute("data-testid","report-project-button");
@@ -310,7 +324,7 @@ async function auth(signup){
   say("authMsg","");
   try{const d=ok(await(signup?sb.auth.signUp({...cred,options:{data:{role:chosen()}}}):sb.auth.signInWithPassword(cred)));$("pw").value="";
     if(!signup&&d.user){
-      const have=ok(await sb.from("profiles").select("*").eq("id",d.user.id).maybeSingle())?.role||d.user.user_metadata?.role;
+      const have=ok(await sb.from("profiles").select("id,role").eq("id",d.user.id).maybeSingle())?.role||d.user.user_metadata?.role;
       if(have&&have!==chosen()){await sb.auth.signOut({scope:"local"});await load();return say("authMsg","Ovaj nalog je registrovan kao „"+ROLE[have]+"”. Odaberite tu prijavu.","err")}
     }
     if(signup&&!d.session)say("authMsg","Potvrdite e-mail putem poslanog linka, zatim se prijavite.","ok");await load();
