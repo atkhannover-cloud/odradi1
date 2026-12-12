@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="bs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#176b4a"><meta name="description" content="Odradi — objavite posao, uporedite ponude majstora. Aukcija traje 7 dana, pobjeđuje najniža ponuda."><title>Odradi — poslovi po najnižoj ponudi</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<style>
+
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17231e;--muted:#66736d;--line:#dce4df;--green:#176b4a;--green2:#e8f3ed;--gold:#e5a72c;--red:#a63838;--shadow:0 8px 26px #183d2b0d;--acc:#176b4a;--on:#ffffff;--fg:#17231e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Arial,sans-serif}
+header{background:#123d2c;color:white;padding:16px max(20px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;font-size:23px;font-weight:850;letter-spacing:-.7px}.logo{background:#d9f0e2;color:#123d2c;border-radius:10px;padding:8px 10px;font-size:17px}
+header small{color:#c6ddd1}.wrap{max-width:1120px;margin:auto;padding:24px 20px 60px}
+.hero{background:linear-gradient(115deg,#174d37,#247653);color:#fff;border-radius:18px;padding:28px;display:grid;grid-template-columns:1.6fr 1fr;gap:20px;align-items:center;box-shadow:var(--shadow)}
+.hero h1{font-size:clamp(25px,4vw,38px);line-height:1.12;margin:0 0 10px}.hero p{color:#d7e9df;margin:0;max-width:650px}.heroStats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#ffffff16;border:1px solid #ffffff24;border-radius:12px;padding:12px}.stat b{display:block;font-size:23px}.stat span{font-size:12px;color:#d7e9df}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.tabs button,.btn{border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer;background:#e6ece8;color:#244333}.tabs button.active,.btn.primary{background:var(--green);color:white}.btn.secondary{background:#e8f3ed;color:var(--green)}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}.btn.danger{background:#faeaea;color:var(--red)}button:disabled{opacity:.5;cursor:not-allowed}
+.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,.85fr);gap:18px}.stack{display:flex;flex-direction:column;gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)}.card h2,.card h3{margin:0 0 7px}.muted{color:var(--muted);font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.tag{display:inline-block;background:var(--green2);color:var(--green);border-radius:30px;padding:4px 9px;font-size:12px;font-weight:700}.tag.gold{background:#fff4d9;color:#835b0a}.price{font-size:25px;font-weight:850;letter-spacing:-.5px}.progress{height:7px;background:#edf1ee;border-radius:10px;overflow:hidden;margin:12px 0}.progress i{display:block;height:100%;background:#3c9b6b}.bidline{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);gap:10px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}label{font-size:13px;color:var(--muted)}input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}textarea{min-height:88px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notice{background:#fff8e7;border:1px solid #f1dfae;padding:12px;border-radius:10px;font-size:13px}.success{color:var(--green);font-weight:700}.negative{color:var(--red);font-weight:700}.hidden{display:none!important}.ticket{border-left:3px solid var(--green);padding:8px 12px;background:#f7faf8;border-radius:0 8px 8px 0}.stars{color:#a76b08;letter-spacing:1px}.step{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.step:last-child{border:0}.num{width:27px;height:27px;flex:0 0 27px;background:var(--green2);color:var(--green);border-radius:50%;display:grid;place-items:center;font-weight:800}.footer{margin-top:22px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:760px){.hero,.layout{grid-template-columns:1fr}.heroStats{max-width:430px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.wrap{padding:16px 13px 40px}header{padding:14px}}
+
+/* V6: V3 design shell around the existing V4 application */
+body{background:var(--bg)} .wrap{max-width:1180px;margin:0 auto;padding:24px 20px 48px}
+main{background:transparent!important;max-width:none!important;margin:0!important;padding:0!important}
+main>details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:0 0 16px;box-shadow:0 8px 26px #183d2b0d}
+main>p, main>nav, main>div{margin-bottom:14px}
+main label{display:block;margin:10px 0 5px} main input,main select,main textarea{max-width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--card);color:var(--fg)}
+main button{border:0;border-radius:10px;padding:10px 15px;background:var(--acc);color:white;cursor:pointer;margin:4px 5px 4px 0}
+main summary{font-weight:700;cursor:pointer;color:var(--fg)}
+main fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+@media(max-width:700px){.wrap{padding:16px 12px 32px}.hero{padding:22px!important}.heroStats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.tabs{overflow-x:auto;white-space:nowrap}}
+
+/* V6.1: restored V4 app styles that the V6 shell dropped */
+.err{color:var(--red);font-weight:700}
+.ok{color:var(--green);font-weight:700}
+.mut{color:var(--muted);font-size:13px;white-space:pre-line}
+.big{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.chk{display:flex;align-items:flex-start;gap:8px;margin:8px 0}
+.chk input{width:auto;padding:0;flex:0 0 auto}
+main input[type=radio],main input[type=checkbox]{width:auto;padding:0;accent-color:var(--green);margin:0 6px 0 0;vertical-align:middle}
+main ol{margin:8px 0;padding-left:20px}
+main ol li{margin:4px 0}
+#admin p{white-space:pre-line}
+#list>section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:0 0 16px;box-shadow:0 8px 26px #183d2b0d;overflow-wrap:break-word}
+#f button[aria-pressed="true"]{background:#123d2c;color:#fff}
+@media(max-width:700px){#list>section{padding:14px}}
+</style></head><body>
+
+<header><div class="brand"><span class="logo">OD</span> Odradi <small>— poštenije do majstora</small></div><div><small>PLATFORMA · SARAJEVO / BiH</small></div></header>
+<div class="wrap">
+<section class="hero"><div><h1>Pronađite majstora.<br>Uporedite ponude.</h1><p>Objavite posao s najvišom cijenom. Izvođači imaju 7 dana da ponude nižu cijenu. Pobjeđuje najniža ponuda — bez direktnog kontakta tokom aukcije.</p><div class="actions"><button class="btn primary" type="button" data-testid="hero-publish-button" onclick="v6Go('newBox')">+ Objavi projekat</button><button class="btn secondary" type="button" data-testid="hero-view-projects-button" onclick="v6Go('list')">Pregled projekata</button></div></div><div class="heroStats"><div class="stat"><b>7 dana</b><span>trajanje aukcije</span></div><div class="stat"><b>5 + 5 min</b><span>produženje aukcije</span></div><div class="stat"><b>50%</b><span>od ostvarene uštede</span></div><div class="stat"><b>0 KM</b><span>pregled projekata</span></div></div></section>
+<nav class="tabs" aria-label="Glavna navigacija"><button type="button" data-testid="nav-projects-button" onclick="v6Go('list')">Projekti i aukcije</button><button type="button" data-testid="nav-new-project-button" onclick="v6Go('newBox')">Objavi projekat</button><button type="button" data-testid="nav-account-button" onclick="v6Go('accBox')">Moj nalog</button><button type="button" data-testid="nav-admin-button" onclick="v6Go('adminBox')">Admin pregled</button></nav>
+
+
+
+
+<main>
+<div style="display:flex;align-items:center;gap:12px"><span role="img" aria-label="KvC logo" style="background:var(--acc);color:var(--on);font:800 20px/1 system-ui,sans-serif;padding:14px 10px;border-radius:8px">KvC</span><h1>Odradi</h1></div>
+<p class="mut">Objavite posao s najvišom cijenom. Izvođači 7 dana nude nižu cijenu pod nadimkom. Pobjeđuje najniža ponuda.</p>
+<p class="mut">Nakon završenih radova naručilac i izvođač ocjenjuju jedan drugog (1 do 5 zvjezdica).</p>
+<p class="mut">Nema obilaska ni kontakta prije zaključenja aukcije. Kontakt se razmjenjuje 24 sata nakon kraja aukcije. Zato posao opišite što preciznije.</p>
+
+<p class="mut">Probna verzija: račun i slanje pisma su samo simulacija. Unosite samo izmišljene podatke.</p>
+<p id="mode" class="err" hidden data-testid="load-error-banner"></p>
+<details id="accBox"><summary>Moj račun (korisnički nalog)</summary>
+<p id="who" class="mut"></p>
+<form id="authForm" data-testid="login-form">
+<fieldset><legend>Prijava i registracija kao</legend><label><input type="radio" name="role" value="narucilac" checked> Naručilac (objavljujem posao)</label><label><input type="radio" name="role" value="izvodjac"> Izvođač (majstor, šaljem ponude)</label></fieldset>
+<label>E-mail<input id="em" data-testid="auth-email-input" type="email" required autocomplete="email"></label>
+<label>Lozinka (najmanje 8 znakova)<input id="pw" data-testid="auth-password-input" type="password" required minlength="8" autocomplete="current-password"></label>
+<button data-testid="auth-login-button">Prijava</button><button type="button" id="signup" data-testid="auth-signup-button">Registracija</button><button type="button" id="forgot" data-testid="auth-forgot-button">Zaboravljena lozinka</button><p id="authMsg" role="status"></p>
+</form>
+<button type="button" id="logout" hidden data-testid="auth-logout-button">Odjava</button>
+<form id="pwForm" hidden><label>Nova lozinka<input id="npw" type="password" required minlength="8" autocomplete="new-password"></label><button>Sačuvaj lozinku</button></form>
+<button type="button" id="delAll" hidden>Trajno obriši cijeli nalog</button>
+<form id="accForm" hidden>
+<p class="mut">Naručilac i izvođač moraju imati nalog. Šaljemo vam jednokratni kod preporučenom pošiljkom s povratnicom. Unesite ga ovdje, a nalog zatim aktiviramo mi. Izmjena imena ili adrese traži novi kod. Ime i adresu vidite vi i administrator, a drugi korisnici vide samo nadimak.</p>
+<label>Nadimak (vidljiv drugima, bez kontakt podataka)<input id="nick" data-testid="account-nickname-input" required minlength="3" maxlength="20"></label>
+<label>Ime i prezime ili firma<input id="an" data-testid="account-name-input" required maxlength="80"></label>
+<label>Ulica i broj<input id="as" data-testid="account-street-input" required maxlength="80"></label>
+<label>Poštanski broj<input id="az" data-testid="account-zip-input" required maxlength="10"></label>
+<label>Grad<input id="ac" data-testid="account-city-input" required maxlength="40"></label>
+<button data-testid="account-save-button">Sačuvaj nalog</button>
+<button type="button" id="accDel" hidden>Obriši ime i adresu</button>
+</form>
+<p id="accMsg" role="status"></p>
+<form id="codeForm" hidden><label>Jednokratni kod iz pisma<input id="code" data-testid="activation-code-input" required maxlength="8" autocomplete="off"></label><button data-testid="activation-code-submit-button">Pošalji kod</button></form></details>
+<details id="adminBox" hidden><summary>Administracija: aktivacija naloga</summary><div id="admin" style="display:flex;flex-direction:column;gap:10px;margin-top:8px"></div></details>
+<details id="newBox"><summary>Novi projekat</summary>
+<form id="newForm" data-testid="new-project-form">
+<label>Naziv (npr. Izgradnja garaže)<input id="t" data-testid="new-project-title-input" required maxlength="80"></label>
+<label>Zanat<select id="g" data-testid="new-project-trade-select" required></select></label>
+<label>Vrsta radova<select id="sg" data-testid="new-project-worktype-select" required></select></label>
+<div id="q" style="display:flex;flex-direction:column;gap:8px"></div>
+<fieldset><legend id="mleg">Mjere: površina ili najmanje dvije dimenzije</legend>
+<label>Dužina (m)<input id="ml" type="number" min="0.01" step="0.01"></label>
+<label>Širina (m)<input id="mw" type="number" min="0.01" step="0.01"></label>
+<label>Visina (m)<input id="mh" type="number" min="0.01" step="0.01"></label>
+<label>Površina (m²)<input id="ma" type="number" min="0.01" step="0.01"></label></fieldset>
+<label>Grad<input id="c" data-testid="new-project-city-input" required maxlength="40"></label>
+<label>Opis: dimenzije, materijal, uslovi<textarea id="d" data-testid="new-project-description-textarea" rows="4" required maxlength="1500"></textarea></label>
+<label>Rok završetka radova<input id="due" data-testid="new-project-due-date-input" type="date" required></label>
+<label>Najviša cijena za gotov posao (KM)<input id="max" data-testid="new-project-max-price-input" type="number" min="1" step="1" required></label>
+<p class="mut">Ako aukcija uspije, kao naručilac plaćate proviziju od 50 % uštede.</p>
+<button data-testid="new-project-submit-button">Pošalji na odobrenje (aukcija traje 7 dana)</button><p class="err" id="newErr" role="alert" data-testid="new-project-error-message"></p>
+</form></details>
+<p class="mut">Pod „Završene aukcije” nalazi se 15 izmišljenih primjera (PRIMJER).</p>
+<nav id="f" aria-label="Zanati" data-testid="trade-filter-nav"></nav>
+<div id="list" style="display:flex;flex-direction:column;gap:14px" data-testid="project-list"></div>
+</main>
+<main>
+<details><summary>Politika privatnosti (NACRT, nije pravno provjereno)</summary>
+<p>Voditelj obrade: [firma, adresa, e-mail].
+Podaci: e-mail, lozinka (čuva se šifrovano kod pružatelja prijave), nadimak, ime ili firma, adresa, projekti, ponude i ocjene.
+Svrha: vođenje naloga, provjera adrese, aukcije, razmjena kontakata i obračun provizije.
+Pravni osnov: [popuniti uz pravnika].
+Javno vidljivo: nadimak, projekti, ponude i ocjene. Ime, adresu i e-mail vidi administrator, a druga strana tek 24 sata nakon uspješne aukcije.
+Obrađivači: Supabase (baza i prijava, server u Frankfurtu), [pružatelj hostinga], [pošta].
+Rok čuvanja: [popuniti, uključujući rokove za računovodstvo].
+Brisanje: dugme „Trajno obriši cijeli nalog” briše e-mail, ime i adresu. Projekti, ponude i ocjene ostaju bez vaših ličnih podataka, ali tekst koji ste sami upisali ostaje.
+Vaša prava: pristup, ispravka, brisanje, ograničenje, prigovor i prenosivost, te žalba Agenciji za zaštitu ličnih podataka u BiH.</p></details>
+<details><summary>Uslovi korištenja (NACRT, nije pravno provjereno)</summary>
+<p>1. Operater: [firma, adresa, ID broj].
+2. Naručilac objavljuje posao s najvišom cijenom. Projekat je vidljiv tek nakon odobrenja administratora. Aktivirani izvođači 7 dana nude nižu cijenu. Pobjeđuje najniža ponuda.
+3. Ponuda je obavezujuća za izvođača. [Posljedice odustajanja popuniti.]
+4. Provizija: 50 % razlike između najviše cijene i pobjedničke ponude. Plaća je naručilac. Dospijeva odmah po uspješnoj ponudi. [Rok plaćanja, PDV i postupak ako radovi izostanu popuniti.]
+5. Kontakti se razmjenjuju 24 sata nakon kraja aukcije.
+6. Zabranjeno je upisivati telefon, e-mail, adresu ili linkove u nadimak, naziv i opis.
+7. Operater nije izvođač radova i ne odgovara za njihov kvalitet. [Provjeriti s pravnikom.]
+8. Nadležni sud i primjenjivo pravo: [popuniti].</p></details>
+</main>
+
+
+<footer class="footer">Odradi · Posrednička platforma. Odradi ne garantuje kvalitet izvođenja radova i ne presuđuje sporove između korisnika.</footer>
+</div>
+<script>
+function v6Go(id){const el=document.getElementById(id);if(!el)return; if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'});}
+</script>
+<script>
+const DAY=864e5,$=id=>document.getElementById(id);
+const tradeCatalog = {"Moleraj i završni radovi":{"Krečenje unutrašnjih zidova":["Površina zidova (m²)","Broj prostorija","Visina plafona (m)","Broj slojeva boje","Da li je potrebno gletovanje?","Da li materijal obezbjeđuje izvođač?"],"Krečenje plafona":["Površina plafona (m²)","Visina prostorije (m)","Broj slojeva","Postoje li fleke/vlaga?","Da li je potrebno struganje stare boje?"],"Moleraj fasade":["Površina fasade (m²)","Visina objekta (spratovi/metri)","Da li je potrebna skela?","Stanje postojeće fasade","Vrsta završne boje"],"Gletovanje i šmirglanje":["Površina (m²)","Zidovi, plafon ili oboje?","Koliko slojeva gleta?","Da li su potrebne popravke pukotina?"],"Tapete":["Površina (m²)","Da li treba ukloniti stare tapete?","Ko obezbjeđuje tapete?","Vrsta/podloga zida"],"Lakiranje i farbanje stolarije":["Broj vrata/prozora/elemenata","Materijal (drvo, metal, drugo)","Da li se stara boja uklanja?","Unutrašnja ili vanjska stolarija?"]},"Suha gradnja i Rigips":{"Rigips pregradni zidovi":["Dužina zida (m)","Visina zida (m)","Jednostruka ili dvostruka obloga?","Da li je potrebna zvučna izolacija?","Da li je potrebna termoizolacija?","Da li uključiti bandažiranje i gletovanje?"],"Rigips plafon":["Površina plafona (m²)","Visina spuštanja (cm)","Ravni ili višeetažni plafon?","Da li su potrebni otvori za rasvjetu?","Da li uključiti izolaciju?"],"Oblaganje kosina i potkrovlja":["Površina kosina (m²)","Vrsta i debljina izolacije","Postoji li parna brana?","Visina/pristup krovu"],"Bandažiranje, gletovanje i brušenje Rigipsa":["Površina (m²)","Samo spojevi ili kompletna površina?","Koliko nivoa završne obrade?","Da li je materijal na objektu?"],"Demontaža suhe gradnje":["Površina za demontažu (m²)","Da li se uklanja i izolacija?","Da li je odvoz otpada potreban?"]},"Keramičarski i podopolagački radovi":{"Postavljanje zidnih/podnih pločica":["Površina (m²)","Dimenzije pločica","Zid, pod ili oboje?","Da li treba ukloniti staru keramiku?","Da li je potrebna hidroizolacija?","Ko nabavlja pločice i ljepilo?"],"Parket i laminat":["Površina (m²)","Vrsta poda","Da li treba ukloniti stari pod?","Da li je potrebna nivelacija?","Ko obezbjeđuje materijal?"],"Vinil i PVC podovi":["Površina (m²)","Vrsta podloge","Da li je potrebna priprema/nivelacija?","Lijepljenje ili klik sistem?"],"Brušenje i lakiranje parketa":["Površina (m²)","Stanje parketa","Broj slojeva laka/ulja","Da li treba popraviti letvice?"],"Estrih i nivelacija poda":["Površina (m²)","Prosječna debljina (cm)","Klasični ili samonivelirajući estrih?","Da li je potrebna izolacija?"]},"Vodoinstalacije i grijanje":{"Instalacija kupatila":["Broj sanitarnih elemenata","Površina kupatila (m²)","Nova instalacija ili zamjena?","Da li se radi kompletna adaptacija?"],"Popravka cijevi i curenja":["Vrsta cijevi","Mjesto kvara","Da li je kvar dostupan bez razbijanja?","Hitnost intervencije"],"Montaža sanitarija i armatura":["Broj i vrsta elemenata","Da li su elementi već kupljeni?","Da li su priključci postojeći?"],"Radijatori i podno grijanje":["Broj radijatora ili površina (m²)","Vrsta sistema","Nova instalacija ili zamjena?","Da li je potreban termostat/razdjelnik?"],"Bojler i kotao":["Vrsta i zapremina uređaja","Da li postoji postojeći priključak?","Demontaža starog uređaja?"]},"Elektroinstalacije":{"Kompletna elektroinstalacija":["Površina objekta (m²)","Broj prostorija","Novogradnja ili renoviranje?","Broj utičnica i prekidača","Da li je potrebna nova razvodna tabla?"],"Utičnice, prekidači i rasvjeta":["Broj komada","Da li postoje instalacioni vodovi?","Ugradna ili nadgradna montaža?","Da li su rasvjetna tijela obezbijeđena?"],"Razvodna tabla i osigurači":["Broj strujnih krugova","Jednofazna ili trofazna instalacija?","Zamjena postojeće ili nova tabla?"],"Mrežne i niskonaponske instalacije":["Broj priključaka","Vrsta (internet, TV, alarm, kamera)","Dužina kablova (m)"]},"Zidarski, betonski i fasaderski radovi":{"Zidanje pregradnih zidova":["Dužina (m)","Visina (m)","Materijal bloka/cigle","Debljina zida (cm)","Da li je uključeno malterisanje?"],"Malterisanje zidova":["Površina (m²)","Unutrašnje ili vanjsko?","Ručno ili mašinsko?","Prosječna debljina (cm)"],"Betoniranje":["Zapremina (m³) ili površina (m²)","Vrsta konstrukcije","Da li je potrebna oplata/armatura?","Pristup mikseru/pumpi?"],"Fasada i termoizolacija":["Površina fasade (m²)","Debljina izolacije (cm)","Vrsta izolacije","Visina objekta i skela"]},"Krovopokrivački radovi":{"Popravka krova":["Površina zahvata (m²)","Vrsta pokrova","Opis oštećenja","Visina i pristup krovu"],"Novi krov / zamjena pokrova":["Površina krova (m²)","Vrsta pokrova","Da li se mijenja i konstrukcija/letve?","Da li je potrebna izolacija?"],"Oluci i limarija":["Dužina oluka (m)","Broj vertikala","Materijal (lim, PVC, drugo)","Visina objekta"]},"Prozori, vrata i roletne":{"Ugradnja prozora":["Broj prozora","Dimenzije (širina × visina)","PVC, ALU ili drvo?","Da li je potrebna demontaža starih?","Da li uključiti obradu špaletni?"],"Unutrašnja i ulazna vrata":["Broj vrata","Dimenzije otvora","Da li su vrata kupljena?","Demontaža i odvoz starih vrata?"],"Roletne i komarnici":["Broj komada","Dimenzije","Ručne ili električne roletne?","Da li postoje kutije i vodilice?"]},"Stolarski radovi i namještaj":{"Montaža namještaja":["Broj elemenata","Da li je namještaj u pakovanju?","Da li je potrebna montaža na zid?"],"Montaža kuhinje":["Dužina kuhinje (m)","Broj donjih/gornjih elemenata","Da li treba rezati radnu ploču?","Ugradnja sudopera i uređaja?"],"Izrada namještaja po mjeri":["Vrsta namještaja","Dimenzije (š × v × d)","Materijal/dekor","Da li je potreban izlazak na mjerenje?"]},"Bravarski i metalni radovi":{"Ograde i kapije":["Dužina/visina (m)","Vrsta metala","Da li je potrebna antikorozivna zaštita?","Montaža ili samo izrada?"],"Metalne konstrukcije i varenje":["Opis konstrukcije","Dimenzije i težina","Vrsta materijala","Rad na lokaciji ili u radionici?"]},"Čišćenje, odvoz i demontaža":{"Završno čišćenje nakon radova":["Površina objekta (m²)","Broj prostorija","Da li uključiti prozore i stakla?"],"Demontaža i rušenje":["Šta se uklanja?","Površina/zapremina","Da li su potrebni odvoz i deponija?","Sprat i pristup objektu?"],"Odvoz šuta i otpada":["Procijenjena količina (m³)","Vrsta otpada","Sprat/lift/pristup vozilu?"]},"Montaža, popravke i kućni servis":{"Sitne kućne popravke":["Opis popravke","Broj komada","Da li je materijal obezbijeđen?"],"Montaža opreme":["Vrsta opreme","Broj komada","Da li je potrebna montaža na zid/plafon?"],"Selidbe i transport":["Polazna i odredišna adresa/grad","Broj prostorija ili količina stvari","Spratovi i lift?","Da li je potrebno pakovanje?"]},"Vrt i vanjsko uređenje":{"Popločavanje i staze":["Površina (m²)","Vrsta podloge/kocke","Da li je potrebna iskopna priprema?","Odvodnja potrebna?"],"Terasa i nadstrešnica":["Površina (m²)","Materijal","Samostojeća ili vezana za objekat?","Da li je potrebna podloga/temelj?"],"Održavanje vrta i živice":["Površina vrta (m²)","Vrsta posla","Odvoz zelenog otpada?","Učestalost ili jednokratno?"],"Ograda i potporni zid":["Dužina i visina (m)","Vrsta materijala","Da li su potrebni temelji?"]}};
+const NEW_TRADES = Object.keys(tradeCatalog);
+const LEGACY_TRADES = {"Građevinski radovi":["Zidanje","Betoniranje","Iskop i zemljani radovi","Fasada i izolacija","Kompletna gradnja (npr. garaža)"],"Krovopokrivački i limarski radovi":["Krovna konstrukcija","Pokrivanje krova","Oluci i opšivi","Sanacija krova"],"Elektroinstalacije":["Nova instalacija","Popravke","Rasvjeta","Solarni paneli"],"Vodoinstalacije i grijanje":["Vodovod i kanalizacija","Kupatilo","Centralno grijanje","Klima uređaji"],"Stolarski radovi":["Prozori i vrata","Namještaj po mjeri","Drvene konstrukcije"],"Bravarski radovi":["Garažna vrata","Ograde i kapije","Metalne konstrukcije"],"Molerski radovi":["Krečenje zidova i plafona","Gletovanje","Farbanje stolarije i metala","Dekorativne tehnike i tapete"],"Malterisanje":["Unutrašnje malterisanje","Vanjsko malterisanje","Mašinsko malterisanje","Popravke maltera"],"Unutrašnji radovi (enterijer)":["Gips-karton i spušteni plafoni","Pregradni zidovi","Keramičarski radovi","Podovi","Potkrovlje i adaptacije"],"Vanjsko uređenje":["Popločavanje","Uređenje dvorišta","Potporni zidovi"],"Ostalo":["Ostali radovi"]};
+const TRADES = {...LEGACY_TRADES};
+for(const [name,subs] of Object.entries(tradeCatalog))TRADES[name]=[...Object.keys(subs),...((TRADES[name]||[]).filter(s=>!Object.keys(subs).includes(s)))];
+const COMMON_QUESTIONS = ["Ko nabavlja materijal?", "Vrsta objekta", "Trenutno stanje / šta treba uraditi"];
+let asked=[];
+const SMALL=["Popravka cijevi i curenja","Utičnice, prekidači i rasvjeta","Razvodna tabla i osigurači","Popravka krova","Oluci i limarija","Sitne kućne popravke","Montaža opreme","Odvoz šuta i otpada"];
+const needsSize=()=>!SMALL.includes($("sg").value);
+function sizeHint(){$("mleg").textContent=needsSize()?"Mjere (obavezno): površina ili najmanje dvije dimenzije":"Mjere (nije obavezno za manje radove)"}
+const MEASURES=[["ml","Dužina","m"],["mw","Širina","m"],["mh","Visina","m"],["ma","Površina","m²"]];
+function questions(trade, sub){
+  const specific=((tradeCatalog[trade]||{})[sub]||[]);
+  asked=[...specific,...COMMON_QUESTIONS].map(q=>[q]);
+  $("q").replaceChildren(...asked.map(([q],n)=>{const f=el("fieldset"),l=el("label",q),i=el("input");i.type="text";i.name="q"+n;i.maxLength=180;i.placeholder="Unesite podatak (ako je primjenjivo)";l.append(i);f.append(el("legend",q),l);return f}));
+}
+function options(sel,list,first){sel.replaceChildren(new Option(first,""),...list.map(x=>new Option(x,x)))}
+options($("g"),NEW_TRADES,"Odaberite zanat");
+options($("sg"),[],"Prvo odaberite zanat");
+let view="";
+$("g").onchange=()=>{options($("sg"),TRADES[$("g").value]||[],"Odaberite vrstu radova");questions($("g").value,$("sg").value);sizeHint()};
+$("sg").onchange=()=>{questions($("g").value,$("sg").value);sizeHint()};
+$("newForm").onreset=()=>{questions("","");options($("sg"),[],"Prvo odaberite zanat");setTimeout(sizeHint)};
+const sb=supabase.createClient("https://rylvkclsynjhvzkfhrvd.supabase.co","sb_publishable_37UVf1EJ5nL10wlGVtwHiA_BPrjv5HW");
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const km=n=>Number(n).toLocaleString("de-DE")+" KM";
+const date=t=>{const d=new Date(t);return d.getDate()+"."+(d.getMonth()+1)+"."+d.getFullYear()+"."};
+let me=null,account=null,projects=[],profiles={},bids=[],ratings=[],isAdmin=false;
+const ERR={wrong_role:"Ova radnja nije dozvoljena za vašu vrstu naloga.",contact_not_allowed:"Telefon, e-mail i linkovi nisu dozvoljeni.",open_business:"Brisanje nije moguće dok imate aukciju u toku ili nezavršen rok od 24 h.",account_not_active:"Nalog nije aktiviran.",auction_closed:"Aukcija je završena.",own_project:"Ne možete nuditi na svoj projekat.",price_too_high:"Ponuda mora biti niža od najviše cijene.",not_lower_than_own:"Nova ponuda mora biti niža od vaše prethodne.",code_mismatch:"Kod se ne podudara.","Invalid login credentials":"Pogrešan e-mail ili lozinka.","Email not confirmed":"Prvo potvrdite e-mail."};
+const msg=e=>ERR[e.message]||(e.code==="23505"?"Taj nadimak ili unos već postoji.":e.code==="23514"?"Nadimak: 3 do 20 znakova, bez „@” i dugih brojeva.":"Greška: "+e.message);
+const ok=r=>{if(r.error)throw r.error;return r.data};
+const active=()=>!!(me&&profiles[me.id]?.active&&account);
+const ROLE={narucilac:"Naručilac",izvodjac:"Izvođač"};
+const role=()=>me?profiles[me.id]?.role||me.user_metadata?.role||null:null;
+const chosen=()=>document.querySelector("input[name=role]:checked").value;
+function say(id,text,cls){$(id).textContent=text;$(id).className=cls||"mut"}
+function button(text,action,err){const b=el("button",text);b.type="button";b.onclick=async()=>{b.disabled=true;try{await action();await load()}catch(e){err.textContent=msg(e)}b.disabled=false};return b}
+function form(onsubmit,err){const f=el("form");f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;err.textContent="";try{document.activeElement.blur();await onsubmit();await load()}catch(x){err.textContent=msg(x)}b.disabled=false};return f}
+
+async function load(){
+  try{
+    const user=(await sb.auth.getSession()).data.session?.user||null;
+    const [p,pr,b,r]=(await Promise.all([sb.from("projects").select("*"),sb.from("profiles").select("*"),sb.from("bids").select("*"),sb.from("ratings").select("*")])).map(ok);
+    let acc=null,admin=false;
+    if(user){acc=ok(await sb.from("accounts").select("*").eq("id",user.id).maybeSingle());admin=!!ok(await sb.rpc("am_admin"))}
+    me=user;account=acc;isAdmin=admin;projects=p;bids=b;ratings=r;profiles=Object.fromEntries(pr.map(x=>[x.id,x]));
+    $("mode").hidden=true;
+    showAccount();render();await showAdmin();
+  }catch(e){$("mode").hidden=false;$("mode").textContent="Podaci se ne mogu učitati. "+msg(e);render()}
+}
+const ranking=p=>p.demo?p.bids:bids.filter(b=>b.project_id===p.id).map(b=>({uid:b.bidder,price:Number(b.price),at:Date.parse(b.created_at),id:b.id})).sort((a,b)=>a.price-b.price||a.at-b.at||a.id-b.id);
+const nick=uid=>profiles[uid]?.nickname||"bez nadimka";
+function average(uid){const got=ratings.filter(r=>r.rated===uid).map(r=>r.stars);return got.length?"★ "+(got.reduce((a,b)=>a+b,0)/got.length).toLocaleString("de-DE",{maximumFractionDigits:1})+" ("+got.length+")":"još bez ocjena"}
+const mapped=p=>({id:p.id,owner:p.owner,title:p.title,trade:p.trade,sub:p.sub,qa:p.qa,size:p.size,city:p.city,desc:p.description,due:date(p.due),max:Number(p.max_price),end:Date.parse(p.ends_at),start:p.work_start,pending:p.approved===false});
+const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
+const sim=n=>"★".repeat(n)+"☆".repeat(5-n);
+const DEMO=[
+{id:"demo-01",demo:true,owner:"demo",ownerNick:"Anela M.",ownerStars:5,title:"Krečenje stana 62 m²",trade:"Moleraj i završni radovi",sub:"Krečenje unutrašnjih zidova",qa:[{q:"Da li materijal obezbjeđuje izvođač?",a:"Da, boja na djelatnika."},{q:"Broj slojeva boje",a:"Dva"}],size:"Površina zidova: 145 m²",city:"Sarajevo",desc:"Stan 62 m², dvije sobe, dnevni boravak i kuhinja. Krečenje svih zidova i plafona u dvije boje. Stan je naseljen, nameštaj ostaje u prostoriji.",due:"2.5.2025.",max:1800,end:Date.parse("2025-03-14T15:00:00Z"),bids:[{uid:"demo-b1",price:1450,at:Date.parse("2025-03-13T10:00:00Z"),id:"demo-b1",nick:"Molera KM",stars:5},{uid:"demo-b2",price:1620,at:Date.parse("2025-03-12T09:00:00Z"),id:"demo-b2",nick:"Zidari Plus",stars:4}]},
+{id:"demo-02",demo:true,owner:"demo",ownerNick:"Emir H.",ownerStars:4,title:"Pregradni zid od Rigipsa",trade:"Suha gradnja i Rigips",sub:"Rigips pregradni zidovi",qa:[{q:"Jednostruka ili dvostruka obloga?",a:"Dvostruka obloga"}],size:"Dužina zida: 4,2 m · Visina zida: 2,7 m",city:"Tuzla",desc:"Pregradni zid između hodnika i spavaće sobe, sa zvučnom izolacijom. Uključiti bandažiranje i gletovanje.",due:"1.4.2025.",max:2400,end:Date.parse("2025-02-20T16:00:00Z"),bids:[{uid:"demo-b3",price:1980,at:Date.parse("2025-02-19T11:00:00Z"),id:"demo-b3",nick:"Rigips Centar",stars:5},{uid:"demo-b4",price:2150,at:Date.parse("2025-02-18T14:00:00Z"),id:"demo-b4",nick:"GK Sjena",stars:4}]},
+{id:"demo-03",demo:true,owner:"demo",ownerNick:"Selma K.",ownerStars:5,title:"Keramika u kupatilu 6 m²",trade:"Keramičarski i podopolagački radovi",sub:"Postavljanje zidnih/podnih pločica",qa:[{q:"Ko nabavlja pločice i ljepilo?",a:"Pločice kupljene, ljepilo izvođač."}],size:"Površina: 16 m²",city:"Zenica",desc:"Stavljanje zidnih i podnih pločica u kupatilu. Stara keramika se uklanja. Hidroizolacija potrebna.",due:"15.5.2025.",max:2200,end:Date.parse("2025-03-28T12:00:00Z"),bids:[{uid:"demo-b5",price:1750,at:Date.parse("2025-03-27T09:30:00Z"),id:"demo-b5",nick:"Keramičar Zoka",stars:5},{uid:"demo-b6",price:1890,at:Date.parse("2025-03-26T16:00:00Z"),id:"demo-b6",nick:"Ploča Team",stars:3},{uid:"demo-b7",price:1980,at:Date.parse("2025-03-25T12:00:00Z"),id:"demo-b7",nick:"Keramiko",stars:4}]},
+{id:"demo-04",demo:true,owner:"demo",ownerNick:"Stanko P.",ownerStars:4,title:"Zamjena bojlera 120 l",trade:"Vodoinstalacije i grijanje",sub:"Bojler i kotao",qa:[{q:"Demontaža starog uređaja?",a:"Da"}],size:"",city:"Mostar",desc:"Skidanje starog bojlera od 120 l i montaža novog. Novi uređaj je kupljen, potrebna montaža i priključak.",due:"15.2.2025.",max:450,end:Date.parse("2025-01-17T10:00:00Z"),bids:[{uid:"demo-b8",price:340,at:Date.parse("2025-01-16T08:00:00Z"),id:"demo-b8",nick:"Vodoinstalac Amel",stars:5}]},
+{id:"demo-05",demo:true,owner:"demo",ownerNick:"Hasan D.",ownerStars:4,title:"Elektroinstalacija za novu kuću",trade:"Elektroinstalacije",sub:"Kompletna elektroinstalacija",qa:[{q:"Novogradnja ili renoviranje?",a:"Novogradnja, priključak postoji."}],size:"Površina objekta: 120 m²",city:"Ilidža",desc:"Kompletna elektroinstalacija za prizemlje i sprat kuće. Oko 12 prostorija, nova razvodna tabla, 90 utičnica i prekidača.",due:"1.7.2025.",max:7500,end:Date.parse("2025-04-11T14:00:00Z"),bids:[{uid:"demo-b9",price:6400,at:Date.parse("2025-04-10T15:00:00Z"),id:"demo-b9",nick:"Elektro Sana",stars:5},{uid:"demo-b10",price:6900,at:Date.parse("2025-04-09T10:00:00Z"),id:"demo-b10",nick:"Elektromontaža BIH",stars:4}]},
+{id:"demo-06",demo:true,owner:"demo",ownerNick:"Adnan S.",ownerStars:5,title:"Fasada i termoizolacija kuće",trade:"Zidarski, betonski i fasaderski radovi",sub:"Fasada i termoizolacija",qa:[{q:"Debljina izolacije (cm)",a:"10 cm"}],size:"Površina fasade: 180 m²",city:"Bihać",desc:"Termoizolacija i fasada obiteljske kuće, dvospratnica. Skela potrebna, materijal obezbjeđuje izvođač.",due:"1.9.2025.",max:9800,end:Date.parse("2025-05-09T13:00:00Z"),bids:[{uid:"demo-b11",price:8250,at:Date.parse("2025-05-08T11:00:00Z"),id:"demo-b11",nick:"Fasad Team",stars:4},{uid:"demo-b12",price:8600,at:Date.parse("2025-05-07T09:00:00Z"),id:"demo-b12",nick:"Termo fasada Plus",stars:4}]},
+{id:"demo-07",demo:true,owner:"demo",ownerNick:"Mirsada B.",ownerStars:5,title:"Sanacija krova nakon oluje",trade:"Krovopokrivački radovi",sub:"Popravka krova",qa:[{q:"Vrsta pokrova",a:"Crep, djelimično oštećen"}],size:"Površina zahvata: 95 m²",city:"Konjic",desc:"Zamjena oštećenog crepa, provjera letvi i oluka. Pristup krovu sa skele, visina objekta oko 7 m.",due:"1.4.2025.",max:3600,end:Date.parse("2025-02-07T11:00:00Z"),bids:[{uid:"demo-b13",price:2950,at:Date.parse("2025-02-06T13:00:00Z"),id:"demo-b13",nick:"Krovograd",stars:5},{uid:"demo-b14",price:3100,at:Date.parse("2025-02-05T17:00:00Z"),id:"demo-b14",nick:"Pokrivač Sead",stars:4}]},
+{id:"demo-08",demo:true,owner:"demo",ownerNick:"Goran V.",ownerStars:4,title:"Ugradnja 7 PVC prozora",trade:"Prozori, vrata i roletne",sub:"Ugradnja prozora",qa:[{q:"Dimenzije (širina × visina)",a:"5× 1,2×1,5 m i 2× 0,9×1,2 m"}],size:"",city:"Doboj",desc:"Skidanje starih drvenih prozora i ugradnja novih PVC prozora. Prozori su kupljeni, potrebna obrada špaletni.",due:"10.5.2025.",max:2800,end:Date.parse("2025-03-21T09:00:00Z"),bids:[{uid:"demo-b15",price:2350,at:Date.parse("2025-03-20T10:00:00Z"),id:"demo-b15",nick:"Prozori Plus",stars:5},{uid:"demo-b16",price:2450,at:Date.parse("2025-03-19T18:00:00Z"),id:"demo-b16",nick:"Pvc Majstor",stars:3}]},
+{id:"demo-09",demo:true,owner:"demo",ownerNick:"Lejla T.",ownerStars:5,title:"Montaža kuhinje po mjeri",trade:"Stolarski radovi i namještaj",sub:"Montaža kuhinje",qa:[{q:"Ugradnja sudopera i uređaja?",a:"Da, sudoper i ploča"}],size:"Dužina kuhinje: 3,6 m",city:"Sarajevo",desc:"Montaža 4 donja i 3 gornja elementa, rez radne ploče, ugradnja sudopera. Kuhinja je u pakovanju.",due:"20.2.2025.",max:600,end:Date.parse("2025-01-24T15:00:00Z"),bids:[{uid:"demo-b17",price:450,at:Date.parse("2025-01-23T12:00:00Z"),id:"demo-b17",nick:"Stolar Ivo",stars:5},{uid:"demo-b18",price:480,at:Date.parse("2025-01-22T19:00:00Z"),id:"demo-b18",nick:"Namještaj Servis",stars:4}]},
+{id:"demo-10",demo:true,owner:"demo",ownerNick:"Jusuf M.",ownerStars:3,title:"Ograda i kapija od metala",trade:"Bravarski i metalni radovi",sub:"Ograde i kapije",qa:[{q:"Montaža ili samo izrada?",a:"Izrada i montaža"}],size:"Dužina/visina: 22 m × 1,8 m",city:"Travnik",desc:"Izrada i montaža metalne ograde oko dvorišta sa kliznom kapijom. Antikorozivna zaštita potrebnа.",due:"15.6.2025.",max:1900,end:Date.parse("2025-04-25T17:00:00Z"),bids:[{uid:"demo-b19",price:1550,at:Date.parse("2025-04-24T12:00:00Z"),id:"demo-b19",nick:"Bravar Emir",stars:4},{uid:"demo-b20",price:1680,at:Date.parse("2025-04-23T09:00:00Z"),id:"demo-b20",nick:"Metalac TT",stars:4}]},
+{id:"demo-11",demo:true,owner:"demo",ownerNick:"Vedad K.",ownerStars:5,title:"Završno čišćenje poslovnog prostora",trade:"Čišćenje, odvoz i demontaža",sub:"Završno čišćenje nakon radova",qa:[{q:"Da li uključiti prozore i stakla?",a:"Da"}],size:"Površina objekta: 210 m²",city:"Sarajevo",desc:"Završno građevinsko čišćenje poslovnog prostora nakon adaptacije: 8 prostorija, uključujući prozore i stakla.",due:"5.6.2025.",max:700,end:Date.parse("2025-05-16T08:00:00Z"),bids:[{uid:"demo-b21",price:520,at:Date.parse("2025-05-15T14:00:00Z"),id:"demo-b21",nick:"Čisto i Brzo",stars:5},{uid:"demo-b22",price:570,at:Date.parse("2025-05-14T11:00:00Z"),id:"demo-b22",nick:"Higijena Plus",stars:4}]},
+{id:"demo-12",demo:true,owner:"demo",ownerNick:"Nataša L.",ownerStars:4,title:"Popločavanje dvorišta kockom",trade:"Vrt i vanjsko uređenje",sub:"Popločavanje i staze",qa:[{q:"Vrsta podloge/kocke",a:"Betonska kocka 8 cm"}],size:"Površina: 85 m²",city:"Trebinje",desc:"Popločavanje dvorišta betonskom kockom. Iskopna priprema i posteljica od šljunka potrebne.",due:"20.8.2025.",max:3400,end:Date.parse("2025-06-06T12:00:00Z"),bids:[{uid:"demo-b23",price:2870,at:Date.parse("2025-06-05T10:00:00Z"),id:"demo-b23",nick:"Popločaj Teo",stars:5},{uid:"demo-b24",price:3050,at:Date.parse("2025-06-04T15:00:00Z"),id:"demo-b24",nick:"Kocka Team",stars:4}]},
+{id:"demo-13",demo:true,owner:"demo",ownerNick:"Sulejman R.",ownerStars:4,title:"Malterisanje unutrašnjih zidova",trade:"Zidarski, betonski i fasaderski radovi",sub:"Malterisanje zidova",qa:[{q:"Unutrašnje ili vanjsko?",a:"Unutrašnje"},{q:"Ručno ili mašinsko?",a:"Mašinsko poželjno"}],size:"Površina: 130 m²",city:"Goražde",desc:"Malterisanje unutrašnjih zidova u novoj vikendici, debljina oko 2 cm. Materijal na objektu.",due:"25.4.2025.",max:2600,end:Date.parse("2025-03-07T10:00:00Z"),bids:[{uid:"demo-b25",price:2100,at:Date.parse("2025-03-06T08:00:00Z"),id:"demo-b25",nick:"Malter Master",stars:5},{uid:"demo-b26",price:2300,at:Date.parse("2025-03-05T13:00:00Z"),id:"demo-b26",nick:"Žbuka Tim",stars:3}]},
+{id:"demo-14",demo:true,owner:"demo",ownerNick:"Aida Z.",ownerStars:5,title:"Spušteni plafon od Rigipsa",trade:"Suha gradnja i Rigips",sub:"Rigips plafon",qa:[{q:"Ravni ili višeetažni plafon?",a:"Ravni"}],size:"Površina plafona: 28 m²",city:"Sarajevo",desc:"Spušteni Rigips plafon u dnevnom boravku, spuštanje 5 cm, otvori za 6 rasvjetnih tijela.",due:"30.3.2025.",max:2100,end:Date.parse("2025-02-14T14:00:00Z"),bids:[{uid:"demo-b27",price:1690,at:Date.parse("2025-02-13T09:00:00Z"),id:"demo-b27",nick:"GK Sjena",stars:4},{uid:"demo-b28",price:1780,at:Date.parse("2025-02-12T16:00:00Z"),id:"demo-b28",nick:"Rigips Centar",stars:5}]},
+{id:"demo-15",demo:true,owner:"demo",ownerNick:"Maja D.",ownerStars:4,title:"Selidba stana na 3. sprat",trade:"Montaža, popravke i kućni servis",sub:"Selidbe i transport",qa:[{q:"Spratovi i lift?",a:"3. sprat, bez lifta"}],size:"",city:"Mostar",desc:"Selidba stana sa 3 sobe, 2,5 prostorije stvari, pakovanje nije potrebno. Odvoz na udaljenost oko 5 km.",due:"20.2.2025.",max:800,end:Date.parse("2025-01-31T09:00:00Z"),bids:[{uid:"demo-b29",price:620,at:Date.parse("2025-01-30T07:00:00Z"),id:"demo-b29",nick:"Selidbe SPRINT",stars:5},{uid:"demo-b30",price:700,at:Date.parse("2025-01-29T20:00:00Z"),id:"demo-b30",nick:"Transport Delić",stars:4}]}
+];
+const commission=(p,w)=>km(Math.round((p.max-w.price)*50)/100);
+
+function partyBox(p,w){
+  const box=el("div"),err=el("p",null,"err"),iOwn=p.owner===me.id,other=iOwn?w.uid:p.owner,released=Date.now()>=p.end+DAY;
+  if(iOwn)box.append(el("p","Probni pregled, nije račun za plaćanje\nDatum računa (zaključena aukcija): "+date(p.end)+"\nDospijeva: odmah po uspješnoj ponudi\nIznos provizije: "+commission(p,w),"mut"));
+  if(released){
+    const out=el("p",null,"mut");
+    const show=el("button","Prikaži kontakt");show.type="button";show.setAttribute("data-testid","show-contact-button");
+    show.onclick=async()=>{try{const c=ok(await sb.rpc("get_contact",{p_project:p.id}))[0];out.textContent=c?[c.full_name,c.street,c.zip+" "+c.city,c.email].join("\n"):"Druga strana je obrisala nalog."}catch(e){err.textContent=msg(e)}};
+    box.append(show,out);
+  }
+  const got=ratings.find(r=>r.project_id===p.id&&r.rater===other),mine=ratings.find(r=>r.project_id===p.id&&r.rater===me.id);
+  if(got)box.append(el("p","Ocjena za vas: "+stars(got.stars)));
+  if(mine)box.append(el("p","Vaša ocjena: "+stars(mine.stars),"ok"));
+  else if(released){
+    const set=el("fieldset"),c=el("label",null,"chk"),x=el("input"),f=form(async()=>ok(await sb.rpc("rate",{p_project:p.id,p_stars:Number(set.querySelector("input:checked").value)})),err);
+    set.append(el("legend",iOwn?"Ocijenite izvođača":"Ocijenite naručioca"));
+    for(let n=1;n<=5;n++){const l=el("label"),i=el("input");i.type="radio";i.name="r-"+p.id;i.value=n;i.required=true;l.append(i,n+" ★");set.append(l)}
+    x.type="checkbox";x.required=true;c.append(x,el("span","Potvrđujem da su radovi završeni."));const rs=el("button","Pošalji ocjenu");rs.setAttribute("data-testid","rating-submit-button");f.append(set,c,rs);box.append(f);
+  }
+  box.append(err);return box;
+}
+function card(p){
+  const s=el("section");s.setAttribute("data-testid","project-card-"+p.id);
+  const r=ranking(p),open=Date.now()<p.end,left=p.end-Date.now(),mineP=!!me&&p.owner===me.id;
+  s.append(el("h2",p.title),el("p",p.trade+" › "+p.sub,"mut"),el("p",p.city+" · rok radova: "+p.due,"mut"),el("p","Naručilac: "+(p.demo?p.ownerNick+" · "+sim(p.ownerStars):nick(p.owner)+" · "+average(p.owner)),"mut"),el("p",p.desc));
+  if(p.size)s.append(el("p",p.size));
+  if(p.pending){s.append(el("p","Najviša cijena: "+km(p.max),"mut"),el("p","Čeka odobrenje administratora. Aukcija traje 7 dana od odobrenja.","err"));return s}
+  if(Array.isArray(p.qa)&&p.qa.length)s.append(el("p",p.qa.map(x=>x.q.replace(/\?$/,"")+": "+x.a).join("\n"),"mut"));
+  s.append(el("p","Najviša cijena: "+km(p.max),"mut"),el("div",r.length?(open?"Trenutno najniža: ":"Pobjednička ponuda: ")+km(r[0].price):(open?"Još nema ponuda":"Završeno bez ponuda"),"big"));
+  s.append(el("p",open?"Završava "+date(p.end)+" (još "+Math.floor(left/DAY)+" d "+Math.floor(left%DAY/36e5)+" h)":"Aukcija završena "+date(p.end),"mut"));
+  if(!open&&r.length){if(mineP||isAdmin||(p.demo&&role()==="narucilac"))s.append(el("p","Ušteda: "+km(p.max-r[0].price)));if(mineP||isAdmin)s.append(el("p","Provizija (50 %, plaća naručilac): "+commission(p,r[0])));if(Date.now()<p.end+DAY)s.append(el("p","Kontakt se otvara 24 h nakon kraja aukcije.","mut"))}
+  if(r.length){const o=el("ol");r.forEach((b,i)=>o.append(el("li",km(b.price)+" · "+(me&&b.uid===me.id?"Vaša ponuda":p.demo?b.nick:nick(b.uid))+" · "+(p.demo?sim(b.stars):average(b.uid))+(!open&&i===0?" · pobjednik":""))));s.append(o)}
+  if(!open&&!p.demo&&r.length&&me&&(mineP||r[0].uid===me.id))s.append(partyBox(p,r[0]));
+  if(!p.demo&&me&&!mineP){
+    const err=el("p",null,"err"),b=el("button","Prijavi zloupotrebu");b.type="button";b.setAttribute("data-testid","report-project-button");
+    b.onclick=async()=>{const reason=(prompt("Razlog prijave:")||"").trim();if(!reason)return;try{ok(await sb.from("reports").insert({project_id:p.id,reason}));b.textContent="Prijavljeno";b.disabled=true}catch(x){err.textContent=x.code==="23505"?"Već ste prijavili ovaj projekat.":msg(x)}};
+    s.append(b,err);
+  }
+  if(mineP){s.append(el("p","Ovo je vaš projekat.","mut"));return s}
+  if(!open)return s;
+  if(role()==="narucilac")return s;
+  if(!active()){s.append(el("p","Za slanje ponude potreban je aktiviran nalog (gore: „Moj račun”).","mut"));return s}
+  const i=el("input"),l=el("label","Vaša ponuda (KM)"),c=el("label",null,"chk"),x=el("input"),err=el("p",null,"err");
+  const f=form(async()=>ok(await sb.rpc("place_bid",{p_project:p.id,p_price:Number(i.value)})),err);
+  i.type="number";i.min=1;i.step=1;i.required=true;i.id="b-"+p.id;i.setAttribute("data-testid","bid-price-input");l.append(i);x.type="checkbox";x.required=true;x.id="x-"+p.id;c.append(x,el("span","Mogu završiti posao pod navedenim uslovima i u roku."));
+  const bs=el("button","Pošalji ponudu");bs.setAttribute("data-testid","bid-submit-button");
+  f.setAttribute("data-testid","bid-form");f.append(l,c,bs,err);s.append(f);return s;
+}
+function render(){
+  const list=$("list");
+  if(list.contains(document.activeElement)&&document.activeElement.tagName==="INPUT")return;
+  const every=projects.map(mapped),pending=every.filter(p=>p.pending&&me&&p.owner===me.id),all=every.filter(p=>!p.pending).concat(DEMO).sort((a,b)=>a.end-b.end),run=all.filter(p=>Date.now()<p.end);
+  const chips=[["","Svi aktivni",run.length],...Object.keys(TRADES).map(t=>[t,t,run.filter(p=>p.trade===t).length]),["done","Završene aukcije",all.length-run.length]];
+  $("f").replaceChildren(...chips.map(([v,name,n])=>{const b=el("button",name+" ("+n+")");b.type="button";b.setAttribute("data-testid","trade-filter-chip");b.setAttribute("aria-pressed",view===v);b.onclick=()=>{view=v;render()};return b}));
+  const shown=view==="done"?all.filter(p=>Date.now()>=p.end).reverse():run.filter(p=>!view||p.trade===view);
+  list.replaceChildren(...pending.concat(shown).map(card));
+  if(!shown.length&&!pending.length)list.append(el("p","Nema aktivnih projekata. Otvorite „Novi projekat”.","mut"));
+}
+const ACC=[["an","full_name"],["as","street"],["az","zip"],["ac","city"]];
+function showAccount(){
+  $("authForm").hidden=!!me;$("delAll").hidden=!me;$("logout").hidden=!me;$("accForm").hidden=!me;
+  $("who").textContent=me?"Prijavljeni: "+me.email+(role()?" · "+ROLE[role()]:""):"";
+  $("newBox").hidden=role()==="izvodjac";
+  $("codeForm").hidden=!account||active();$("accDel").hidden=!account;
+  if(!$("accForm").contains(document.activeElement)){ACC.forEach(([i,k])=>$(i).value=account?.[k]||"");$("nick").value=me&&profiles[me.id]?.nickname||""}
+  if(!me)say("accMsg","");
+  else if(!account)say("accMsg","Još nemate nalog.");
+  else if(active())say("accMsg","Nalog je aktiviran.","ok");
+  else say("accMsg",account.entered_code?"Kod je poslan. Čeka se naša aktivacija.":"Čeka se jednokratni kod preporučenom pošiljkom.");
+}
+async function showAdmin(){
+  $("adminBox").hidden=!isAdmin;if(!isAdmin)return $("admin").replaceChildren();
+  const rows=ok(await sb.rpc("admin_list")).map(a=>{
+    const d=el("div"),err=el("p",null,"err"),match=!!a.code&&a.entered_code?.trim().toUpperCase()===a.code;
+    d.append(el("p",["Nadimak: "+a.nickname,a.full_name,a.street,a.zip+" "+a.city].join("\n")));
+    if(a.active)d.append(el("p","Aktiviran","ok"),button("Deaktiviraj",async()=>ok(await sb.rpc("admin_deactivate",{p_user:a.id})),err));
+    else{
+      if(a.code)d.append(el("p","Kod za preporučenu pošiljku s povratnicom: "+a.code),el("p",match?"Korisnik je unio ispravan kod":a.entered_code?"Uneseni kod nije ispravan":"Korisnik još nije unio kod",match?"ok":"mut"));
+      if(match)d.append(button("Aktiviraj",async()=>ok(await sb.rpc("admin_activate",{p_user:a.id})),err));
+      else d.append(button(a.code?"Napravi novi kod":"Napravi kod za pismo",async()=>ok(await sb.rpc("admin_make_code",{p_user:a.id})),err));
+    }
+    d.append(err);return d;
+  });
+  const waiting=projects.filter(p=>p.approved===false).map(p=>{
+    const d=el("div"),err=el("p",null,"err"),qa=(p.qa||[]).map(x=>x.q+" "+x.a);
+    d.append(el("p",["Projekat na čekanju: "+p.title,"Naručilac: "+nick(p.owner),p.trade+" › "+p.sub,p.city,p.size,...qa,p.description,"Najviša cijena: "+km(p.max_price),"Rok radova: "+date(p.due)].filter(Boolean).join("\n")));
+    d.append(button("Odobri projekat",async()=>ok(await sb.rpc("admin_approve_project",{p_project:p.id})),err),button("Odbij i obriši",async()=>{if(confirm("Trajno obrisati projekat?"))ok(await sb.rpc("admin_remove_project",{p_project:p.id}))},err),err);
+    return d;
+  });
+  const reported=ok(await sb.from("reports").select("*")).map(r=>{
+    const p=projects.find(x=>x.id===r.project_id),d=el("div"),err=el("p",null,"err");
+    d.append(el("p","Prijava: "+(p?p.title+" ("+nick(p.owner)+")\n"+p.description:r.project_id)+"\nRazlog: "+r.reason));
+    d.append(button("Ukloni projekat",async()=>{if(confirm("Trajno ukloniti projekat i ponude?"))ok(await sb.rpc("admin_remove_project",{p_project:r.project_id}))},err));
+    if(p)d.append(button("Blokiraj naručioca",async()=>ok(await sb.rpc("admin_deactivate",{p_user:p.owner})),err));
+    d.append(err);return d;
+  });
+  $("admin").replaceChildren(...(rows.length?rows:[el("p","Nema naloga.","mut")]),...waiting,...reported);
+}
+async function auth(signup){
+  const cred={email:$("em").value.trim(),password:$("pw").value};
+  say("authMsg","");
+  try{const d=ok(await(signup?sb.auth.signUp({...cred,options:{data:{role:chosen()}}}):sb.auth.signInWithPassword(cred)));$("pw").value="";
+    if(!signup&&d.user){
+      const have=ok(await sb.from("profiles").select("*").eq("id",d.user.id).maybeSingle())?.role||d.user.user_metadata?.role;
+      if(have&&have!==chosen()){await sb.auth.signOut({scope:"local"});await load();return say("authMsg","Ovaj nalog je registrovan kao „"+ROLE[have]+"”. Odaberite tu prijavu.","err")}
+    }
+    if(signup&&!d.session)say("authMsg","Potvrdite e-mail putem poslanog linka, zatim se prijavite.","ok");await load();
+  }catch(e){say("authMsg",msg(e),"err")}
+}
+$("authForm").onsubmit=e=>{e.preventDefault();auth(false)};
+$("signup").onclick=()=>{if($("authForm").reportValidity())auth(true)};
+$("logout").onclick=async()=>{await sb.auth.signOut();await load()};
+$("accForm").onsubmit=async e=>{
+  e.preventDefault();document.activeElement.blur();
+  const value=Object.fromEntries(ACC.map(([i,k])=>[k,$(i).value.trim()])),nickname=$("nick").value.trim();
+  try{
+    ok(await(profiles[me.id]?sb.from("profiles").update({nickname}).eq("id",me.id):sb.from("profiles").insert({id:me.id,nickname,role:role()||chosen()})));
+    profiles[me.id]={...profiles[me.id],nickname};
+    ok(await(account?sb.from("accounts").update(value).eq("id",me.id):sb.from("accounts").insert({id:me.id,...value})));
+    await load();
+  }catch(x){say("accMsg",msg(x),"err")}
+};
+$("codeForm").onsubmit=async e=>{e.preventDefault();document.activeElement.blur();try{ok(await sb.from("accounts").update({entered_code:$("code").value.trim().toUpperCase()}).eq("id",me.id));$("code").value="";await load()}catch(x){say("accMsg",msg(x),"err")}};
+$("accDel").onclick=async()=>{if(!confirm("Obrisati ime i adresu?"))return;try{ok(await sb.from("accounts").delete().eq("id",me.id));await load()}catch(x){say("accMsg",msg(x),"err")}};
+$("newForm").onsubmit=async e=>{
+  e.preventDefault();
+  if(needsSize()&&!($("ma").value||["ml","mw","mh"].filter(i=>$(i).value).length>=2))return $("newErr").textContent="Upišite površinu ili najmanje dvije dimenzije.";
+  if(!active())return $("newErr").textContent="Za objavu je potreban aktiviran nalog (gore: „Moj račun”).";
+  const btn=e.target.querySelector("button");btn.disabled=true;$("newErr").textContent="";
+  try{
+    ok(await sb.from("projects").insert({title:$("t").value.trim(),trade:$("g").value,sub:$("sg").value,qa:asked.map(([q],n)=>({q,a:document.querySelector("input[name=q"+n+"]").value.trim()})).filter(x=>x.a),size:MEASURES.filter(([i])=>$(i).value).map(([i,n,u])=>n+": "+Number($(i).value).toLocaleString("de-DE")+" "+u).join(" · "),city:$("c").value.trim(),description:$("d").value.trim(),due:$("due").value,max_price:Number($("max").value)}));
+    e.target.reset();$("newBox").open=false;await load();
+  }catch(x){$("newErr").textContent=msg(x)}
+  btn.disabled=false;
+};
+$("forgot").onclick=async()=>{
+  if(!$("em").value||!$("em").checkValidity())return say("authMsg","Upišite e-mail.","err");
+  try{ok(await sb.auth.resetPasswordForEmail($("em").value.trim(),{redirectTo:location.origin+location.pathname}));say("authMsg","Ako nalog postoji, poslali smo link za novu lozinku.","ok")}catch(e){say("authMsg",msg(e),"err")}
+};
+sb.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){$("accBox").open=true;$("pwForm").hidden=false}});
+$("pwForm").onsubmit=async e=>{e.preventDefault();try{ok(await sb.auth.updateUser({password:$("npw").value}));$("npw").value="";$("pwForm").hidden=true;say("accMsg","Lozinka je promijenjena.","ok")}catch(x){say("accMsg",msg(x),"err")}};
+$("delAll").onclick=async()=>{
+  if(!confirm("Trajno obrisati nalog, e-mail i adresu?"+(isAdmin?" PAŽNJA: gubite i administratorska prava.":"")))return;
+  try{ok(await sb.rpc("delete_my_account"));await sb.auth.signOut({scope:"local"});await load();say("authMsg","Nalog je obrisan.","ok")}catch(x){say("accMsg",msg(x),"err")}
+};
+render();load();setInterval(load,60000);
+</script>
+</body></html>
