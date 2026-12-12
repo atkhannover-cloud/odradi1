@@ -22,6 +22,8 @@ SELECT
   md5(b.bidder::text || ':' || b.project_id::text) AS bidder_token,
   pr.nickname AS bidder_nickname,
   (b.bidder = auth.uid()) AS is_mine,
+  (SELECT AVG(r.stars)::numeric(3,1) FROM public.ratings AS r WHERE r.rated = b.bidder) AS bidder_rating_avg,
+  (SELECT COUNT(*)::integer FROM public.ratings AS r WHERE r.rated = b.bidder) AS bidder_rating_count,
   b.price,
   b.created_at
 FROM public.bids AS b
